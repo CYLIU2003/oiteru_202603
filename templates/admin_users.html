@@ -1,93 +1,65 @@
 {% extends "base.html" %}
+{% block body_class %}users-explorer-page{% endblock %}
+{% block page_styles %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/admin-users.css', v='explorer-1') }}">
+{% endblock %}
 {% block content %}
-<div class="admin-section">
-  <div class="admin-card">
-    <div class="admin-card-header">
-      <h2><span class="material-symbols-outlined">group</span> 利用者一覧</h2>
-    </div>
-    
-    <table class="modern-table">
-      <thead>
-        <tr>
-          <th>ID</th>
-          <th>カードID</th>
-          <th>利用許可</th>
-          <th>登録日</th>
-          <th>残り回数</th>
-          <th>累計利用</th>
-          <th>操作</th>
-        </tr>
-      </thead>
-      <tbody>
+<div class="users-page" id="users-page" data-csrf="{{ csrf_token() }}">
+  <header class="users-heading">
+    <div><h1>利用者一覧</h1><p>行を選択し、右クリックまたは「⋯」から操作できます。</p></div>
+    <a href="{{ url_for('admin_dashboard') }}" class="users-button users-button-secondary">管理者メニューへ</a>
+  </header>
+  <div class="users-toolbar">
+    <label class="users-search"><span class="users-sr-only">利用者・カードを探す</span><input id="users-search" type="search" placeholder="利用者番号・ID・カードIDで検索" autocomplete="off"></label>
+    <label><span class="users-sr-only">利用状態</span><select id="users-filter"><option value="all">すべての利用者</option><option value="allowed">利用許可</option><option value="blocked">利用停止</option></select></label>
+    <div class="users-counts" aria-label="登録状況"><span>登録 <strong id="users-total">{{ users|length }}</strong></span><span>許可 <strong id="users-allowed">{{ users|selectattr('allow', 'equalto', 1)|list|length }}</strong></span><span>停止 <strong id="users-blocked">{{ users|rejectattr('allow', 'equalto', 1)|list|length }}</strong></span></div>
+  </div>
+  <p class="users-notice" id="users-notice" role="status" aria-live="polite" hidden></p>
+  <div class="users-table-shell">
+    <table class="users-table" aria-label="登録利用者一覧">
+      <colgroup><col class="col-name"><col class="col-state"><col class="col-date"><col class="col-stock"><col class="col-total"><col class="col-card"><col class="col-uid"><col class="col-menu"></colgroup>
+      <thead><tr>
+        <th scope="col" aria-sort="ascending"><button type="button" data-sort="number">利用者 <span data-sort-indicator>▴</span></button></th>
+        <th scope="col"><button type="button" data-sort="allow">利用許可 <span data-sort-indicator></span></button></th>
+        <th scope="col"><button type="button" data-sort="entry">登録日 <span data-sort-indicator></span></button></th>
+        <th scope="col"><button type="button" data-sort="stock">残り回数 <span data-sort-indicator></span></button></th>
+        <th scope="col"><button type="button" data-sort="total">累計利用 <span data-sort-indicator></span></button></th>
+        <th scope="col">カードID</th><th scope="col">カード番号</th><th scope="col"><span class="users-sr-only">操作</span></th>
+      </tr></thead>
+      <tbody id="users-grid">
         {% for u in users %}
-        <tr data-user-id="{{ u['id'] }}">
-          <td><strong>{{ u['id'] }}</strong></td>
-          <td><code>{{ u['card_id'] }}</code></td>
-          <td>
-            <div class="toggle-status">
-              <label class="toggle-switch" title="クリックで切り替え">
-                <input type="checkbox" 
-                       {% if u['allow'] == 1 %}checked{% endif %}
-                       onchange="toggleUserAllow({{ u['id'] }}, this)">
-                <span class="toggle-slider"></span>
-              </label>
-              <span class="toggle-label {% if u['allow'] == 1 %}active{% else %}inactive{% endif %}" id="user-toggle-label-{{ u['id'] }}">
-                {% if u['allow'] == 1 %}許可{% else %}不許可{% endif %}
-              </span>
-            </div>
-          </td>
-          <td>{{ u['entry'] }}</td>
-          <td><strong style="color:var(--md-primary);">{{ u['stock'] }}</strong></td>
-          <td>{{ u['total'] }}回</td>
-          <td>
-            <a href="{{ url_for('admin_user_detail', uid=u['id']) }}" class="btn btn-secondary btn-sm btn-icon">
-              <span class="material-symbols-outlined">visibility</span> 詳細
-            </a>
-          </td>
+        {% set number = u['user_number']|default(loop.index) %}
+        <tr class="user-row" id="user-{{ u['id'] }}" tabindex="0" data-user-id="{{ u['id'] }}" data-user-number="{{ number }}" data-number="{{ number }}" data-stock="{{ u['stock'] }}" data-total="{{ u['total'] }}" data-entry="{{ u['entry'] or '' }}" data-allow="{{ u['allow'] }}" data-search="{{ number }} {{ u['id'] }} {{ u['card_id'] }}" data-detail-url="{{ url_for('admin_user_detail', uid=u['id']) }}" aria-label="利用者 {{ number }}、ID {{ u['id'] }}">
+          <td class="user-name"><strong>利用者 {{ number }}</strong><span class="user-id">ID：{{ u['id'] }}</span></td>
+          <td class="user-state" data-label="利用許可"><label class="user-permission"><input type="checkbox" data-user-allow {% if u['allow'] == 1 %}checked{% endif %} aria-label="利用者 {{ number }} の利用を許可"><span data-user-allow-label>{% if u['allow'] == 1 %}許可{% else %}停止{% endif %}</span></label></td>
+          <td class="user-entry" data-label="登録日"><time>{{ u['entry'] or '未記録' }}</time></td>
+          <td class="user-stock" data-label="残り利用回数"><strong>{{ u['stock'] }}</strong><small>回</small></td>
+          <td class="user-total" data-label="累計利用"><strong>{{ u['total'] }}</strong><small>回</small></td>
+          <td class="user-card-id" data-label="カードID"><code>{{ u['card_id'] }}</code></td>
+          <td class="user-card-number" data-label="カード番号"><div><code data-card-uid-for="{{ u['id'] }}">非表示</code><button type="button" class="users-reveal" data-card-uid-button>表示</button></div></td>
+          <td class="user-actions"><button type="button" class="users-row-menu" data-user-menu aria-label="利用者 {{ number }} の操作メニュー" aria-haspopup="menu" aria-expanded="false">⋯</button></td>
         </tr>
         {% endfor %}
       </tbody>
     </table>
-    
-    {% if not users %}
-    <div class="empty-state">
-      <span class="material-symbols-outlined">group</span>
-      <p>登録されている利用者がいません</p>
-    </div>
-    {% endif %}
+    <p class="users-empty" id="users-empty" {% if users %}hidden{% endif %}>登録されている利用者がいません。</p>
   </div>
-
-  <div class="btn-group">
-    <a href="{{ url_for('admin_dashboard') }}" class="btn btn-secondary btn-icon">
-      <span class="material-symbols-outlined">arrow_back</span> 管理者メニューに戻る
-    </a>
+  <div class="users-statusbar"><span id="users-visible" role="status" aria-live="polite"></span><span id="users-selection">選択なし</span><span class="users-key-hint">右クリック / Shift＋F10 で操作</span></div>
+  <div class="users-context-menu" id="users-context-menu" role="menu" aria-label="利用者の操作" hidden>
+    <p id="users-menu-target" class="users-menu-target"></p>
+    <a role="menuitem" href="#" data-menu-detail>詳細・編集</a>
+    <button role="menuitem" type="button" data-menu-permission>利用を停止する</button>
+    <button role="menuitem" type="button" data-menu-uid>カード番号を表示</button>
+    <div class="users-menu-divider" role="separator"></div>
+    <button role="menuitem" type="button" class="users-menu-delete" data-user-delete>カード登録を削除</button>
   </div>
+  <dialog class="users-delete-dialog" id="users-delete-dialog" aria-labelledby="users-delete-title" aria-describedby="users-delete-description">
+    <h2 id="users-delete-title">カード登録を削除しますか？</h2>
+    <p class="users-delete-target" id="users-delete-target"></p>
+    <div id="users-delete-description"><p>このカードの登録情報と残り利用枠を削除します。<strong>元に戻すことはできません。</strong></p><p>過去の排出履歴は残ります。自動登録が有効な場合、次のタッチで再登録されることがあります。</p></div>
+    <p class="users-delete-error" id="users-delete-error" role="alert" hidden></p>
+    <div class="users-dialog-actions"><button type="button" class="users-button users-button-secondary" id="users-delete-cancel" autofocus>キャンセル</button><button type="button" class="users-button users-button-danger" id="users-delete-confirm">削除する</button></div>
+  </dialog>
 </div>
-
-<script>
-async function toggleUserAllow(userId, checkbox) {
-  const label = document.getElementById('user-toggle-label-' + userId);
-  const originalChecked = !checkbox.checked;
-  
-  try {
-    const response = await fetch(`/api/user/${userId}/toggle_allow`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' }
-    });
-    
-    const data = await response.json();
-    
-    if (data.success) {
-      label.textContent = data.allow === 1 ? '許可' : '不許可';
-      label.className = 'toggle-label ' + (data.allow === 1 ? 'active' : 'inactive');
-    } else {
-      checkbox.checked = originalChecked;
-      alert('エラー: ' + data.error);
-    }
-  } catch (error) {
-    checkbox.checked = originalChecked;
-    alert('通信エラーが発生しました');
-  }
-}
-</script>
+<script src="{{ url_for('static', filename='admin-users.js', v='explorer-1') }}" defer></script>
 {% endblock %}

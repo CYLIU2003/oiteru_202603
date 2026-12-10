@@ -146,12 +146,14 @@ from app.api.dispense import dispense_bp
 from app.api.units import unit_bp
 from app.api.operations import operations_bp
 from app.api.offline import offline_bp
+from app.api.admin_cards import admin_cards_bp
 
 app.register_blueprint(health_bp)
 app.register_blueprint(dispense_bp)
 app.register_blueprint(unit_bp)
 app.register_blueprint(operations_bp)
 app.register_blueprint(offline_bp)
+app.register_blueprint(admin_cards_bp)
 logger.info("Registered API blueprints: health, dispense, unit, operations, offline")
 
 # ========================================
@@ -994,14 +996,12 @@ def admin_user_detail(uid):
     if not session.get("admin_logged_in"):
         return redirect(url_for("admin_login"))
 
+    if request.method == "POST" and request.form.get("action") == "delete":
+        from app.api.admin_cards import delete_from_detail
+        return delete_from_detail(uid)
+
     if request.method == "POST":
         with get_connection() as conn:
-            if request.form.get("action") == "delete":
-                db.execute(conn, "DELETE FROM users WHERE id = ?", (uid,))
-                add_history(f"利用者を削除 (ID:{uid})", "system")
-                flash(f"利用者(ID:{uid})を削除しました。", "success")
-                return redirect(url_for("admin_users"))
-
             card_ref = to_card_ref(request.form.get("cardid", ""))
             allow = request.form.get("allow")
             stock = request.form.get("stock")
