@@ -10,7 +10,6 @@
 <span class="registration-service">生理用品配布</span>
 {% endblock %}
 {% block content %}
-
 <div class="registration-workspace">
   <section class="registration-welcome" aria-labelledby="registration-title">
     <h1 id="registration-title">学生証の登録</h1>
@@ -27,29 +26,8 @@
     </div>
   </section>
 
-  <section class="registration-panel" aria-labelledby="guide-title">
-    <h2 id="guide-title">登録方法</h2>
-    <ol class="registration-steps">
-      <li><span class="step-number" aria-hidden="true">1</span><div><h3>学生証を用意する</h3><p>ご自身の学生証をお手元にご用意ください。</p></div></li>
-      <li><span class="step-number" aria-hidden="true">2</span><div><h3>リーダーに置く</h3><p>学生証を読み取り面に置いてください。</p></div></li>
-      <li><span class="step-number" aria-hidden="true">3</span><div><h3>「登録する」を押す</h3><p>結果が出るまで、学生証はそのまま。</p></div></li>
-    </ol>
-    {% if reader_connected %}
-      <div class="registration-reader-notice is-ready">
-        <span class="reader-indicator" aria-hidden="true"></span>
-        <div><h3>リーダー接続確認済み</h3><small>ページ表示時点</small></div>
-      </div>
-      <form method="post">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <button type="submit" class="registration-submit">登録する <span aria-hidden="true">→</span></button>
-      </form>
-    {% else %}
-      <div class="registration-reader-notice is-offline">
-        <span class="reader-indicator" aria-hidden="true"></span>
-        <div><h3>リーダー未接続</h3><p>親機PCのUSB接続を確認してください。</p></div>
-      </div>
-      <form method="get"><button type="submit" class="registration-submit">接続を再確認 <span aria-hidden="true">↻</span></button></form>
-    {% endif %}
+  <section class="registration-panel" aria-labelledby="remote-registration-title">
+    {% include 'card_registration_panel.html' %}
   </section>
 </div>
 

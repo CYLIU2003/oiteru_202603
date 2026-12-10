@@ -18,6 +18,8 @@ from unit.configuration import load_config as load_unit_config
 from unit.configuration import save_config as save_unit_config
 from unit.configuration import validate_gpio_config
 from unit.configuration import validate_parent_url
+from unit.card_registration import handle_registration_response
+from uuid import uuid4
 
 # --------------------------------------------------------------------------
 # --- 仮想環境の自動セットアップ ---
@@ -1347,6 +1349,8 @@ def run_client(config, stop_event, gui_queue):
                 
                 # 現在の設定を構築
                 current_config = {
+                    "REMOTE_CARD_REGISTRATION": 1,
+                    "OFFLINE_MODE_ENABLED": parse_bool_value(config.get("OFFLINE_MODE_ENABLED", True)),
                     "MOTOR_TYPE": MOTOR_TYPE,
                     "USE_SENSOR": USE_SENSOR,
                     "MOTOR_SPEED": MOTOR_SPEED,
@@ -1516,7 +1520,8 @@ def run_client(config, stop_event, gui_queue):
         send_log_to_server("カードを検出")
         
         try:
-            payload = {"card_id": card_id, "unit_name": UNIT_NAME}
+            payload = {"card_id": card_id, "unit_name": UNIT_NAME,
+                       "registration_scan_id": uuid4().hex}
             try:
                 response = post_to_parent("/api/record_usage", payload, timeout=10)
             except (requests.exceptions.ConnectionError, requests.exceptions.Timeout):
@@ -1525,6 +1530,12 @@ def run_client(config, stop_event, gui_queue):
             
             if response.status_code == 200:
                 response_data = response.json()
+                if handle_registration_response(response_data, gui_queue, indicate, send_log_to_server):
+                    return True
+                if response_data.get('authorized') is not True:
+                    send_log_to_server("排出の明示的な許可がないため停止しました")
+                    indicate("failure")
+                    return True
                 event_id = response_data.get('event_id')
                 if not event_id:
                     send_log_to_server("利用認可レスポンス不正 (event_idなし)")

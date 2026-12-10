@@ -146,6 +146,7 @@ from app.api.dispense import dispense_bp
 from app.api.units import unit_bp
 from app.api.operations import operations_bp
 from app.api.offline import offline_bp
+from app.api.card_registration import card_registration_bp
 from app.api.admin_cards import admin_cards_bp
 
 app.register_blueprint(health_bp)
@@ -153,6 +154,7 @@ app.register_blueprint(dispense_bp)
 app.register_blueprint(unit_bp)
 app.register_blueprint(operations_bp)
 app.register_blueprint(offline_bp)
+app.register_blueprint(card_registration_bp)
 app.register_blueprint(admin_cards_bp)
 logger.info("Registered API blueprints: health, dispense, unit, operations, offline")
 
@@ -866,19 +868,16 @@ def register():
 
 @app.route("/usage", methods=["GET", "POST"])
 def usage():
-    """利用確認ページ"""
+    """Read-only usage lookup; remote scans are armed through card-lookup."""
+    from app.services.usage_lookup_service import lookup_usage
     if request.method == "POST":
         card_id = request.form.get("card_id", "").strip()
         if card_id:
             card_ref = to_card_ref(card_id)
             with get_connection() as conn:
-                user = db.fetchone(
-                    conn, "SELECT * FROM users WHERE card_id_hash = ?", (card_ref,)
-                )
-                if not user and server_settings["auto_register_mode"]:
-                    user = auto_register_user(conn, card_ref)
-                if user:
-                    return render_template("usage_result.html", **dict(user))
+                result = lookup_usage(conn, card_ref)
+                if result["registered"]:
+                    return render_template("usage_result.html", **result)
                 else:
                     flash("この学生証は登録されていません。", "warning")
         return redirect(url_for("usage"))

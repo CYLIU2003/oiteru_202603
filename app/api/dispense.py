@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from flask import Blueprint, jsonify, request
+import re
 
 from app.logger import get_logger
 from app.models.enums import DispenseErrorCode
@@ -13,6 +14,7 @@ from app.services.dispense_service import (
 from app.repositories.unit_repository import UnitRepository
 from app.auth.auth_manager import hash_card_uid, verify_secret
 from app.auth.unit_auth import validate_unit_token
+from app.services.card_registration_service import handle_registration_scan
 from db_adapter import get_connection
 
 logger = get_logger(__name__)
@@ -49,6 +51,9 @@ def api_record_usage():
     unit_name = data.get("unit_name")
     unit_password = data.get("unit_password")
     unit_token = data.get("unit_token")
+    scan_id = data.get("registration_scan_id")
+    if scan_id is not None and (not isinstance(scan_id, str) or not re.fullmatch(r"[0-9a-f]{32}", scan_id)):
+        return jsonify(success=False, error={"code": "INVALID_SCAN_ID"}), 400
 
     if not all([card_id, unit_name]) or not (unit_password or unit_token):
         return jsonify(
@@ -65,7 +70,11 @@ def api_record_usage():
 
             # Raw UID is accepted only at this HTTPS-protected API boundary.
             # All service/database/history processing below uses the card ref.
-            result = authorize_dispense(conn, hash_card_uid(str(card_id)), unit_name, unit)
+            card_ref = hash_card_uid(str(card_id))
+            registration = handle_registration_scan(conn, unit_name, card_ref, scan_id)
+            if registration is not None:
+                return jsonify(registration)
+            result = authorize_dispense(conn, card_ref, unit_name, unit)
 
             if result.authorized:
                 return jsonify({

@@ -98,10 +98,11 @@ def test_usage_result_submission_does_not_require_admin_login(
         server.db,
         "fetchone",
         lambda *_args, **_kwargs: {
-            "cardid": "TEST-CARD-0001",
+            "id": 1,
+            "card_id": "TEST-CARD-0001",
             "stock": 2,
             "allow": 1,
-            "entry_at": "2026-08-11 12:00",
+            "entry": "2026-08-11 12:00",
             "total": 0,
         },
     )

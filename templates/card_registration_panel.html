@@ -1,0 +1,54 @@
+{% set purpose = scan_purpose|default('registration') %}
+<section id="remote-registration" class="remote-registration" data-csrf="{{ csrf_token() }}" data-purpose="{{ purpose }}" data-local-reader="{{ '1' if reader_connected else '0' }}" aria-labelledby="remote-registration-title">
+  <h2 id="remote-registration-title">{{ '利用状況の確認' if purpose == 'usage' else '学生証を登録する' }}</h2>
+  <p>リーダーを選び、下のボタンを押してください。<strong>「学生証をかざしてください」と表示されてから</strong>、選んだリーダーにかざしてください。用品は排出しません。</p>
+  <label for="registration-unit">使用するリーダー</label>
+  <select id="registration-unit"><option value="">接続中のリーダーを確認しています…</option></select>
+  <p id="reader-instruction">子機のリーダーに学生証をかざす前に、必ず待機開始の表示を確認してください。</p>
+  <div class="scan-actions">
+    <button id="registration-start" type="button" disabled>{{ '利用状況を確認' if purpose == 'usage' else '登録する' }}</button>
+    <button id="registration-refresh" type="button" class="scan-secondary">接続を再確認</button>
+  </div>
+  <p id="registration-status" role="status" aria-live="polite"></p>
+  <button id="registration-cancel" type="button" hidden>読み取りを中止</button>
+  <button id="registration-release" type="button" hidden>カードを離しました。確認を終了</button>
+  {% if purpose == 'usage' %}
+  <section id="usage-details" aria-labelledby="usage-details-title" hidden>
+    <h3 id="usage-details-title">利用状況</h3>
+    <p id="usage-not-registered" hidden>この学生証は登録されていません。登録画面から登録してください。</p>
+    <dl id="usage-values">
+      <div><dt>利用状態</dt><dd id="usage-allow"></dd></div>
+      <div><dt>残り利用回数</dt><dd id="usage-stock"></dd></div>
+      <div><dt>累計利用回数</dt><dd id="usage-total"></dd></div>
+      <div><dt>登録日</dt><dd id="usage-entry"></dd></div>
+    </dl>
+    <p>確認によって利用回数や在庫は変わりません。</p>
+  </section>
+  {% endif %}
+  <p class="scan-note">待機は60秒です。終了・中止・通信エラーのときは学生証をリーダーから離してください。{{ '利用確認では登録情報も変更しません。' if purpose == 'usage' else '登録済みの学生証の利用枠は変更しません。' }}</p>
+  <form id="local-card-form" method="post" action="{{ url_for('usage' if purpose == 'usage' else 'register') }}" hidden>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="card_id" id="local-card-id">
+  </form>
+</section>
+<script src="{{ url_for('static', filename='card-registration.js', v='scan-only-2') }}" defer></script>
+<style>
+  .remote-registration { color: #172b32; text-align: left; min-width: 0; }
+  .remote-registration h2 { font-size: 1.3rem; margin: 0 0 1rem; }
+  .remote-registration p { margin: 1rem 0; line-height: 1.7; }
+  .remote-registration label { display: block; font-weight: bold; margin-bottom: .5rem; }
+  .remote-registration select { display: block; width: 100%; }
+  .remote-registration select, .remote-registration button { font: inherit; padding: .7rem; border: 1px solid #53666b; border-radius: 6px; max-width: 100%; }
+  .remote-registration button { cursor: pointer; background: #176269; color: #fff; }
+  .remote-registration .scan-secondary { background: #fff; color: #176269; }
+  .scan-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+  .remote-registration button:disabled { opacity: .5; cursor: default; }
+  .remote-registration [hidden] { display: none !important; }
+  #registration-status { font-weight: bold; }
+  .remote-registration .scan-note { font-size: .85rem; }
+  #usage-details { margin-top: 1rem; padding: 1rem; border: 1px solid #176269; border-radius: 8px; background: #f0f7f6; }
+  #usage-values { margin: 0; }
+  #usage-values div { display: flex; flex-wrap: wrap; gap: .5rem; border-bottom: 1px solid #ccdcd9; padding: .6rem 0; }
+  #usage-values dt { min-width: 8em; }
+  #usage-values dd { margin: 0; font-weight: bold; overflow-wrap: anywhere; }
+</style>

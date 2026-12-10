@@ -20,6 +20,8 @@ MIGRATIONS = [
     "010_add_operations_management",
     "011_pseudonymize_card_ids",
     "012_add_offline_dispense_fields",
+    "015_add_remote_card_registration",
+    "016_add_remote_usage_lookup",
 ]
 
 
@@ -60,7 +62,13 @@ def run_all_migrations():
 
 
 def _apply_migration(conn, name: str):
-    if name == "001_add_dispense_events":
+    if name == "016_add_remote_usage_lookup":
+        from app.card_lookup_migration import migrate
+        migrate(conn)
+    elif name == "015_add_remote_card_registration":
+        from app.card_registration_migration import migrate
+        migrate(conn)
+    elif name == "001_add_dispense_events":
         _migration_001(conn)
     elif name == "002_add_settings_usage_limit":
         _migration_002(conn)
